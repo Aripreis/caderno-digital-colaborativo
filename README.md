@@ -142,7 +142,9 @@ Resposta esperada (`422 Unprocessable Entity`):
 {
   "status": 422,
   "erro": "Unprocessable Entity",
-  "mensagem": "Autoavaliação não permitida"
+  "mensagem": "Autoavaliação não permitida",
+  "timestamp": "2026-12-14T03:27:10.613588605Z",
+  "caminho": "/api/interacoes/publicacoes/<PUBLICACAO_ID>/avaliacoes"
 }
 ```
 
@@ -150,15 +152,16 @@ Resposta esperada (`422 Unprocessable Entity`):
 
 ### Passo 4 — Experimento de Acoplamento Síncrono da Fase 6 (`HTTP 503 Service Unavailable`)
 1. **Pare o `publicacao-service`** (no Terminal 1 pressione `Ctrl+C`).
-2. Execute uma criação de comentário ou avaliação no **`monolito` (`8080`)**:
+2. Execute uma avaliação (ou comentário) no **`monolito` (`8080`)**:
 
 ```bash
 curl -i -w "\nTempo total: %{time_total}s\n" \
-  -X POST "http://localhost:8080/api/interacoes/publicacoes/11111111-1111-1111-1111-111111111111/comentarios" \
+  -X POST "http://localhost:8080/api/interacoes/publicacoes/11111111-1111-1111-1111-111111111111/avaliacoes" \
   -H "Content-Type: application/json" \
   -d '{
-    "autorId": "aaaaaaaa-0000-0000-0000-000000000099",
-    "conteudo": "Tentando comentar com o publicacao-service desligado"
+    "avaliadorId": "aaaaaaaa-0000-0000-0000-000000000099",
+    "estrelas": 5,
+    "observacao": "Tentativa com publicacao-service desligado"
   }'
 ```
 
@@ -168,7 +171,17 @@ Resposta devolvida pelo `monolito` (`HTTP 503 Service Unavailable`):
   "status": 503,
   "erro": "Service Unavailable",
   "mensagem": "Serviço de Publicações (publicacao-service em http://localhost:8081) está indisponível ou não respondeu a tempo. Tente novamente mais tarde.",
-  "timestamp": "2026-12-14T03:25:00Z",
-  "caminho": "/api/interacoes/publicacoes/11111111-1111-1111-1111-111111111111/comentarios"
+  "timestamp": "2026-12-14T03:44:27.207934706Z",
+  "caminho": "/api/interacoes/publicacoes/11111111-1111-1111-1111-111111111111/avaliacoes"
 }
+```
+
+---
+
+### Passo 5 — Endpoints Dummy do Monólito (`8080`)
+```bash
+curl -s http://localhost:8080/api/acesso/turmas-piloto | jq
+curl -s http://localhost:8080/api/privacidade/disciplinas/cccccccc-0000-0000-0000-000000000001/politica | jq
+curl -s http://localhost:8080/api/moderacao/denuncias/criticas | jq
+curl -s http://localhost:8080/api/gamificacao/ranking | jq
 ```
