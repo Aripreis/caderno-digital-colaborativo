@@ -1,4 +1,4 @@
-# Caderno Digital Colaborativo (IFSP) — Arquitetura Distribuída (Fase 5)
+# Caderno Digital Colaborativo (IFSP) — Arquitetura Distribuída
 
 Repositório do projeto **Caderno Digital Colaborativo** (IFSP Câmpus Guarulhos) contendo o **Monólito Modular** refatorado e o microsserviço extraído **`publicacao-service`**, com **Database per Service** e **Camada Anticorrupção (ACL)** via Spring `RestClient`.
 
