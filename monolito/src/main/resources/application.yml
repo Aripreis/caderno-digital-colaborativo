@@ -1,0 +1,41 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: caderno-digital-monolito
+  datasource:
+    # Banco próprio do monólito (H2 em memória)
+    url: jdbc:h2:mem:monolito_db;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        default_batch_fetch_size: 50
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+cadernodigital:
+  seed:
+    # Cria 2 publicações iniciais (uma APROVADA e uma PENDENTE_APROVACAO)
+    enabled: true
+  publicacao:
+    # Implementação da porta PublicacaoPort usada pelos outros módulos.
+    # "local" = chamada em memória (Fase 4). Na Fase 5 será adicionada a opção "http".
+    integracao: local
