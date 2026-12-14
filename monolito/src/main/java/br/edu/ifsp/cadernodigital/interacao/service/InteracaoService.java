@@ -10,8 +10,8 @@ import br.edu.ifsp.cadernodigital.interacao.exception.PublicacaoAlvoNaoEncontrad
 import br.edu.ifsp.cadernodigital.interacao.exception.RegraInteracaoException;
 import br.edu.ifsp.cadernodigital.interacao.repository.AvaliacaoRepository;
 import br.edu.ifsp.cadernodigital.interacao.repository.ComentarioRepository;
-import br.edu.ifsp.cadernodigital.publicacao.api.PublicacaoPort;
-import br.edu.ifsp.cadernodigital.publicacao.api.PublicacaoResumoDTO;
+import br.edu.ifsp.cadernodigital.interacao.port.PublicacaoInfo;
+import br.edu.ifsp.cadernodigital.interacao.port.PublicacaoPort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,12 +23,11 @@ import java.util.UUID;
 /**
  * Serviço de aplicação do módulo Interação e Avaliação Colaborativa.
  *
- * <p>RESPEITO ÀS FRONTEIRAS DE MÓDULO:
- * este serviço comunica-se com o contexto {@code publicacao} EXCLUSIVAMENTE pela porta pública
- * {@link PublicacaoPort} e pelo DTO público {@link PublicacaoResumoDTO}. Nunca importa
- * repositórios, entidades ou casos de uso internos de {@code publicacao}. Na Fase 5, quando
- * {@code PublicacaoPort} passar a ser implementada por um cliente HTTP, nenhuma linha desta
- * classe precisará mudar.</p>
+ * <p>RESPEITO ÀS FRONTEIRAS E DESACOPLAMENTO (Fase 5):
+ * este serviço continua dependendo EXCLUSIVAMENTE da porta {@link PublicacaoPort} e do modelo
+ * interno {@link PublicacaoInfo}. Após a extração do {@code publicacao-service}, toda a comunicação
+ * HTTP via {@code RestClient} e tradução de contrato ficam encapsuladas na ACL
+ * ({@code interacao.infrastructure.acl}), sem alterar nenhuma regra de negócio aqui.</p>
  */
 @Service
 public class InteracaoService {
@@ -50,7 +49,7 @@ public class InteracaoService {
 
     @Transactional
     public AvaliacaoResponse avaliarClareza(UUID publicacaoId, AvaliacaoRequest request) {
-        PublicacaoResumoDTO publicacao = exigirPublicacaoAprovada(publicacaoId);
+        PublicacaoInfo publicacao = exigirPublicacaoAprovada(publicacaoId);
 
         if (request.avaliadorId().equals(publicacao.autorId())) {
             throw new RegraInteracaoException("Autoavaliação não permitida");
@@ -114,13 +113,13 @@ public class InteracaoService {
                 .toList();
     }
 
-    private PublicacaoResumoDTO exigirPublicacaoExistente(UUID publicacaoId) {
+    private PublicacaoInfo exigirPublicacaoExistente(UUID publicacaoId) {
         return publicacaoPort.buscarResumoPorId(publicacaoId)
                 .orElseThrow(() -> new PublicacaoAlvoNaoEncontradaException(publicacaoId));
     }
 
-    private PublicacaoResumoDTO exigirPublicacaoAprovada(UUID publicacaoId) {
-        PublicacaoResumoDTO publicacao = exigirPublicacaoExistente(publicacaoId);
+    private PublicacaoInfo exigirPublicacaoAprovada(UUID publicacaoId) {
+        PublicacaoInfo publicacao = exigirPublicacaoExistente(publicacaoId);
         if (!publicacao.estaAprovada()) {
             throw new RegraInteracaoException("Não é possível interagir com publicação não aprovada");
         }

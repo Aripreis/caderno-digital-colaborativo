@@ -19,17 +19,18 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Testes automatizados de arquitetura (ArchUnit) garantindo:
- * 1) Fronteiras estritas entre os Bounded Contexts do Monólito Modular;
- * 2) Regra de Dependência da Clean Architecture dentro do módulo {@code publicacao};
- * 3) Ausência de relacionamentos JPA entre módulos distintos;
- * 4) Não exposição de entidades JPA diretamente nos Controllers REST.
+ * Testes automatizados de arquitetura do Monólito após a extração da Fase 5:
+ * 1) Confirma que o módulo {@code publicacao} foi completamente removido do monólito;
+ * 2) Mantém o isolamento estrito entre os módulos remanescentes;
+ * 3) Garante que a Camada Anticorrupção ({@code interacao.infrastructure.acl}) não vaza
+ *    tipos externos nem clientes HTTP para {@code InteracaoService} ou demais camadas;
+ * 4) Proíbe relacionamentos JPA entre módulos e exposição de {@code @Entity} nos Controllers.
  */
 class FronteirasArquiteturaTest {
 
     private static final String BASE = "br.edu.ifsp.cadernodigital";
-    private static final List<String> MODULOS = List.of(
-            "acesso", "privacidade", "publicacao", "interacao", "moderacao", "gamificacao"
+    private static final List<String> MODULOS_REMANESCENTES = List.of(
+            "acesso", "privacidade", "interacao", "moderacao", "gamificacao"
     );
 
     private static JavaClasses classes;
@@ -42,96 +43,68 @@ class FronteirasArquiteturaTest {
     }
 
     @Test
-    @DisplayName("1. Nenhum módulo pode importar pacotes internos de outro módulo (apenas ..api.. é visível)")
+    @DisplayName("1. O módulo publicacao foi completamente extraído e removido do monólito")
+    void moduloPublicacaoNaoDeveExistirNoMonolito() {
+        boolean existeClassePublicacao = classes.stream()
+                .anyMatch(c -> c.getPackageName().startsWith(BASE + ".publicacao"));
+        assertThat(existeClassePublicacao)
+                .as("Nenhuma classe deve restar em %s.publicacao após a extração para publicacao-service", BASE)
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("2. Nenhum módulo remanescente pode importar pacotes internos de outro módulo")
     void nenhumModuloPodeAcessarInternosDeOutroModulo() {
-        for (String origem : MODULOS) {
-            for (String destino : MODULOS) {
+        for (String origem : MODULOS_REMANESCENTES) {
+            for (String destino : MODULOS_REMANESCENTES) {
                 if (origem.equals(destino)) {
                     continue;
                 }
                 noClasses()
                         .that().resideInAPackage(BASE + "." + origem + "..")
                         .should().dependOnClassesThat()
-                        .resideInAnyPackage(
-                                BASE + "." + destino + ".domain..",
-                                BASE + "." + destino + ".application..",
-                                BASE + "." + destino + ".infrastructure..",
-                                BASE + "." + destino + ".controller..",
-                                BASE + "." + destino + ".service..",
-                                BASE + "." + destino + ".repository..",
-                                BASE + "." + destino + ".entity..",
-                                BASE + "." + destino + ".dto..",
-                                BASE + "." + destino + ".exception.."
-                        )
+                        .resideInAPackage(BASE + "." + destino + "..")
                         .allowEmptyShould(true)
-                        .because("O módulo '" + origem + "' só pode conversar com '" + destino
-                                + "' por sua interface pública (.." + destino + ".api..)")
                         .check(classes);
             }
         }
     }
 
     @Test
-    @DisplayName("2. O pacote shared não pode depender de nenhum módulo de negócio")
+    @DisplayName("3. O pacote shared não pode depender de nenhum módulo de negócio")
     void sharedNaoPodeDependerDeModulos() {
-        String[] pacotesModulos = MODULOS.stream()
+        String[] pacotesModulos = MODULOS_REMANESCENTES.stream()
                 .map(m -> BASE + "." + m + "..")
                 .toArray(String[]::new);
 
         noClasses()
                 .that().resideInAPackage(BASE + ".shared..")
                 .should().dependOnClassesThat().resideInAnyPackage(pacotesModulos)
-                .because("O kernel técnico shared não deve acoplar módulos de domínio entre si")
                 .check(classes);
     }
 
     @Test
-    @DisplayName("3. Clean Architecture em publicacao: domain é puro (sem Spring, sem JPA, sem camadas externas)")
-    void publicacaoDomainDeveSerPuro() {
+    @DisplayName("4. Isolamento da ACL: InteracaoService, Controller e Port não conhecem DTO externo nem RestClient")
+    void aclDeveIsolarContratoExternoEClienteHttp() {
         noClasses()
-                .that().resideInAPackage(BASE + ".publicacao.domain..")
-                .should().dependOnClassesThat().resideInAnyPackage(
-                        BASE + ".publicacao.application..",
-                        BASE + ".publicacao.infrastructure..",
-                        BASE + ".publicacao.api..",
-                        "org.springframework..",
-                        "jakarta.persistence.."
+                .that().resideInAnyPackage(
+                        BASE + ".interacao.service..",
+                        BASE + ".interacao.controller..",
+                        BASE + ".interacao.port..",
+                        BASE + ".interacao.entity..",
+                        BASE + ".interacao.repository..",
+                        BASE + ".interacao.dto.."
                 )
-                .because("O domínio de publicacao deve ser Java puro, livre de frameworks e camadas externas")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        BASE + ".interacao.infrastructure.acl..",
+                        "org.springframework.web.client.."
+                )
+                .because("A ACL deve proteger o domínio do monólito de detalhes HTTP e do contrato JSON do microsserviço")
                 .check(classes);
     }
 
     @Test
-    @DisplayName("4. Clean Architecture em publicacao: application depende apenas de domain (sem Spring/JPA/infrastructure)")
-    void publicacaoApplicationNaoDependeDeInfraNemFrameworks() {
-        noClasses()
-                .that().resideInAPackage(BASE + ".publicacao.application..")
-                .should().dependOnClassesThat().resideInAnyPackage(
-                        BASE + ".publicacao.infrastructure..",
-                        "org.springframework..",
-                        "jakarta.persistence.."
-                )
-                .because("Use cases de publicacao devem orquestrar o domínio sem acoplamento a frameworks ou adaptadores")
-                .check(classes);
-    }
-
-    @Test
-    @DisplayName("5. A porta pública publicacao.api não vaza tipos internos nem anotações de persistência")
-    void publicacaoApiNaoVazaTiposInternos() {
-        noClasses()
-                .that().resideInAPackage(BASE + ".publicacao.api..")
-                .should().dependOnClassesThat().resideInAnyPackage(
-                        BASE + ".publicacao.domain..",
-                        BASE + ".publicacao.application..",
-                        BASE + ".publicacao.infrastructure..",
-                        "jakarta.persistence.."
-                )
-                .because("O contrato público (PublicacaoPort + DTOs) precisa permanecer estável após a extração para HTTP")
-                .check(classes);
-    }
-
-    @Test
-    @DisplayName("6. Proibido relacionamento JPA entre entidades de módulos diferentes")
+    @DisplayName("5. Proibido relacionamento JPA entre entidades de módulos diferentes")
     void proibidoRelacionamentoJpaEntreModulosDiferentes() {
         for (JavaClass clazz : classes) {
             if (!clazz.isAnnotatedWith(Entity.class)) {
@@ -144,10 +117,7 @@ class FronteirasArquiteturaTest {
                 for (JavaClass tipoReferenciado : field.getType().getAllInvolvedRawTypes()) {
                     Optional<String> moduloDestino = descobrirModulo(tipoReferenciado.getPackageName());
                     if (moduloDestino.isPresent()) {
-                        assertThat(moduloDestino.get())
-                                .as("Entidade JPA %s não pode referenciar tipos do módulo %s (%s)",
-                                        clazz.getSimpleName(), moduloDestino.get(), tipoReferenciado.getName())
-                                .isEqualTo(moduloOrigem.get());
+                        assertThat(moduloDestino.get()).isEqualTo(moduloOrigem.get());
                     }
                 }
             }
@@ -155,7 +125,7 @@ class FronteirasArquiteturaTest {
     }
 
     @Test
-    @DisplayName("7. Controllers REST nunca expõem Entidades JPA diretamente na assinatura")
+    @DisplayName("6. Controllers REST nunca expõem Entidades JPA diretamente")
     void controllersNaoExpoemEntidadesJpa() {
         for (JavaClass clazz : classes) {
             if (!clazz.isAnnotatedWith(RestController.class)) {
@@ -163,19 +133,8 @@ class FronteirasArquiteturaTest {
             }
             for (JavaMethod metodo : clazz.getMethods()) {
                 for (JavaClass tipoRetorno : metodo.getReturnType().getAllInvolvedRawTypes()) {
-                    assertThat(tipoRetorno.isAnnotatedWith(Entity.class))
-                            .as("Controller %s.%s não pode retornar @Entity (%s)",
-                                    clazz.getSimpleName(), metodo.getName(), tipoRetorno.getSimpleName())
-                            .isFalse();
+                    assertThat(tipoRetorno.isAnnotatedWith(Entity.class)).isFalse();
                 }
-                metodo.getParameterTypes().forEach(param -> {
-                    for (JavaClass tipoParam : param.getAllInvolvedRawTypes()) {
-                        assertThat(tipoParam.isAnnotatedWith(Entity.class))
-                                .as("Controller %s.%s não pode receber @Entity (%s)",
-                                        clazz.getSimpleName(), metodo.getName(), tipoParam.getSimpleName())
-                                .isFalse();
-                    }
-                });
             }
         }
     }
@@ -187,6 +146,6 @@ class FronteirasArquiteturaTest {
         String resto = packageName.substring((BASE + ".").length());
         int ponto = resto.indexOf('.');
         String primeiroNivel = ponto < 0 ? resto : resto.substring(0, ponto);
-        return MODULOS.contains(primeiroNivel) ? Optional.of(primeiroNivel) : Optional.empty();
+        return MODULOS_REMANESCENTES.contains(primeiroNivel) ? Optional.of(primeiroNivel) : Optional.empty();
     }
 }

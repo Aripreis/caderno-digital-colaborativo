@@ -1,0 +1,30 @@
+services:
+  monolito-db:
+    image: postgres:16-alpine
+    container_name: caderno-monolito-db
+    environment:
+      POSTGRES_DB: monolito_db
+      POSTGRES_USER: monolito_user
+      POSTGRES_PASSWORD: monolito_pass
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monolito_user -d monolito_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  publicacao-db:
+    image: postgres:16-alpine
+    container_name: caderno-publicacao-db
+    environment:
+      POSTGRES_DB: publicacao_db
+      POSTGRES_USER: publicacao_user
+      POSTGRES_PASSWORD: publicacao_pass
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U publicacao_user -d publicacao_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10

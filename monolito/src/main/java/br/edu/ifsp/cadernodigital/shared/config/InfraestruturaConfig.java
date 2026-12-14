@@ -12,7 +12,6 @@ import java.time.ZoneId;
 @Configuration
 public class InfraestruturaConfig {
 
-    /** Relógio injetável: facilita testes de regras dependentes de data/hora. */
     @Bean
     public Clock clock() {
         return Clock.system(ZoneId.of("America/Sao_Paulo"));
@@ -21,11 +20,11 @@ public class InfraestruturaConfig {
     @Bean
     public OpenAPI cadernoDigitalOpenApi() {
         return new OpenAPI().info(new Info()
-                .title("Caderno Digital Colaborativo - Monólito Modular")
-                .version("0.1.0")
+                .title("Caderno Digital Colaborativo - Monólito Modular (Fase 5)")
+                .version("0.2.0")
                 .description("""
-                        Backend do Caderno Digital Colaborativo (IFSP) organizado como Monólito Modular.
-                        Módulos implementados: Publicação e Acervo Pedagógico (publicacao) e Interação (interacao).
+                        Monólito Modular após a extração do contexto de Publicações para o microsserviço publicacao-service (porta 8081).
+                        O módulo interacao consome o microsserviço remoto via Spring RestClient + Camada Anticorrupção (ACL).
                         Módulos dummy: acesso, privacidade, moderacao, gamificacao.""")
                 .contact(new Contact().name("IFSP Câmpus Guarulhos - Engenharia de Software")));
     }

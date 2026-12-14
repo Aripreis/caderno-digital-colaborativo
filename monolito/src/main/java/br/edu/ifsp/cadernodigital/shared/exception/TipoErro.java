@@ -9,7 +9,8 @@ public enum TipoErro {
     ACESSO_NEGADO(403),
     NAO_ENCONTRADO(404),
     CONFLITO(409),
-    REGRA_DE_NEGOCIO(422);
+    REGRA_DE_NEGOCIO(422),
+    SERVICO_INDISPONIVEL(503);
 
     private final int status;
 
